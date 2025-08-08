@@ -1,0 +1,292 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Calculadora de Custo de Eventos - ILED</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <!-- Chosen Palette: Elegant Gold & Dark -->
+    <!-- Application Structure Plan: A multi-view single-page application connected to a Firebase Firestore backend. This allows for real-time, shared data across all users, replacing localStorage with a scalable cloud database. -->
+    <!-- Visualization & Content Choices: The UI remains consistent, but the data layer is now powered by Firestore. All CRUD (Create, Read, Update) operations are asynchronous and interact with the cloud, ensuring data persistence and universal access. -->
+    <!-- CONFIRMATION: NO SVG graphics used. NO Mermaid JS used. -->
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&display=swap" rel="stylesheet">
+    <style>
+        body { font-family: 'Inter', sans-serif; background-color: #1A1A1D; color: #EAEAEA; }
+        .form-input { background-color: #2C2C30; border-color: #4A4A4F; color: #F9FAFB; }
+        .form-input:focus { outline: none; border-color: #C0945F; box-shadow: 0 0 0 2px rgba(192, 148, 95, 0.4); }
+        .form-select { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239CA3AF' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e"); background-position: right 0.5rem center; background-repeat: no-repeat; background-size: 1.5em 1.5em; padding-right: 2.5rem; -webkit-appearance: none; -moz-appearance: none; appearance: none; }
+        .btn-golden { background-color: #C0945F; color: #1A1A1D; font-weight: bold; }
+        .btn-golden:hover { background-color: #D4A76A; }
+        .btn-secondary { background-color: #4A4A4F; color: #EAEAEA; }
+        .btn-secondary:hover { background-color: #5A5A5F; }
+        .legend-golden { color: #C0945F; }
+        .border-golden { border-color: #C0945F; }
+        .text-success { color: #22c55e; }
+        .text-danger { color: #ef4444; }
+        ::-webkit-calendar-picker-indicator { filter: invert(1); }
+        .view { display: none; }
+        .view.active { display: block; }
+        #loading-overlay { position: fixed; top: 0; left: 0; width: 100%; height: 100%; background-color: rgba(0,0,0,0.7); z-index: 9999; display: flex; justify-content: center; align-items: center; }
+    </style>
+</head>
+<body class="antialiased">
+
+    <div id="loading-overlay">
+        <p class="text-xl legend-golden">Conectando ao banco de dados...</p>
+    </div>
+
+    <div class="container mx-auto p-4 sm:p-6 lg:p-8">
+        <!-- Main View: Formulário e Histórico -->
+        <div id="main-view" class="view active">
+            <header class="mb-8 text-center">
+                <h1 class="text-3xl sm:text-4xl font-bold text-white">Calculadora de <span class="legend-golden">Custo de Eventos</span></h1>
+                <p class="text-lg text-gray-400 mt-2">ILED PRODUÇÕES E EVENTOS</p>
+            </header>
+            <div class="grid grid-cols-1 lg:grid-cols-5 gap-8">
+                <div class="lg:col-span-2 bg-gray-900 p-6 rounded-xl border border-gray-700/50">
+                    <form id="cost-form">
+                        <fieldset class="mb-6">
+                            <legend class="text-xl font-semibold legend-golden mb-4">Detalhes do Evento</legend>
+                            <div class="space-y-4">
+                                <div><label for="nome_evento" class="block text-sm font-medium text-gray-300">Nome do Evento</label><input type="text" id="nome_evento" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                <div><label for="vendedor" class="block text-sm font-medium text-gray-300">Nome do Vendedor</label><input type="text" id="vendedor" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                <div><label for="local_evento" class="block text-sm font-medium text-gray-300">Endereço Completo</label><input type="text" id="local_evento" placeholder="Ex: Av. Paulista, 1000, SP" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                <div class="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                                    <div><label for="data_inicio" class="block text-sm font-medium text-gray-300">Início</label><input type="date" id="data_inicio" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                    <div><label for="data_fim" class="block text-sm font-medium text-gray-300">Fim</label><input type="date" id="data_fim" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                </div>
+                            </div>
+                        </fieldset>
+                        <fieldset class="mb-6">
+                            <legend class="text-xl font-semibold legend-golden mb-4">Especificações Técnicas</legend>
+                            <div class="space-y-4">
+                                <div><label for="metragem" class="block text-sm font-medium text-gray-300">Metragem (m²)</label><input type="number" id="metragem" min="1" class="form-input mt-1 block w-full rounded-md shadow-sm" required></div>
+                                <div><label for="dificuldade" class="block text-sm font-medium text-gray-300">Dificuldade</label><select id="dificuldade" class="form-input form-select mt-1 block w-full rounded-md shadow-sm"><option value="baixa">Baixa</option><option value="media">Média</option><option value="alta">Alta</option></select></div>
+                            </div>
+                        </fieldset>
+                        <fieldset>
+                            <legend class="text-xl font-semibold legend-golden mb-4">Logística e Equipe</legend>
+                            <div class="space-y-4">
+                                <div><label for="transporte_equipe" class="block text-sm font-medium text-gray-300">Transporte da Equipe</label><select id="transporte_equipe" class="form-input form-select mt-1 block w-full rounded-md shadow-sm"><option value="carona">Carona no Caminhão</option><option value="van">Van</option><option value="onibus">Ônibus</option><option value="aviao">Avião</option><option value="carro_alugado">Carro Alugado</option></select></div>
+                                <div><label for="freelancers" class="block text-sm font-medium text-gray-300">Nº de Freelancers</label><input type="number" id="freelancers" min="0" value="0" class="form-input mt-1 block w-full rounded-md shadow-sm"></div>
+                            </div>
+                        </fieldset>
+                        <div class="mt-8"><button type="submit" class="w-full btn-golden py-3 px-4 rounded-lg shadow-lg transition-transform transform hover:scale-105">Calcular Custo</button></div>
+                    </form>
+                </div>
+                <div class="lg:col-span-3 space-y-8">
+                    <div id="result-container" class="bg-gray-900 p-6 rounded-xl border border-gray-700/50 hidden">
+                        <h2 class="text-2xl font-bold legend-golden mb-4">Orçamento Gerado</h2>
+                        <div id="result-content" class="space-y-4 text-gray-300"></div>
+                    </div>
+                    <div class="bg-gray-900 p-6 rounded-xl border border-gray-700/50">
+                        <h2 class="text-2xl font-bold legend-golden mb-4">Histórico de Orçamentos</h2>
+                        <input type="text" id="search-history" placeholder="Pesquisar por evento ou vendedor..." class="form-input w-full mb-4">
+                        <div id="history-container" class="overflow-x-auto max-h-96 overflow-y-auto">
+                            <p id="history-placeholder" class="text-gray-500">Carregando histórico...</p>
+                            <table id="history-table" class="min-w-full divide-y divide-gray-700 hidden">
+                                <thead class="bg-gray-800/50 sticky top-0">
+                                    <tr>
+                                        <th class="px-2 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Status</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Evento</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Vendedor</th>
+                                        <th class="px-4 py-3 text-left text-xs font-medium text-gray-300 uppercase tracking-wider">Custo Total</th>
+                                    </tr>
+                                </thead>
+                                <tbody id="history-body" class="bg-gray-900 divide-y divide-gray-700"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        <div id="detail-view" class="view">
+             <div class="bg-gray-900 p-6 rounded-xl border border-gray-700/50">
+                <div class="flex justify-between items-center mb-4"><h2 class="text-3xl font-bold legend-golden">Detalhes do Orçamento</h2><button id="back-to-main-from-detail" class="btn-secondary py-2 px-4 rounded-lg">Voltar</button></div>
+                <div id="detail-content"></div>
+                <div class="mt-6"><button id="conciliation-btn" class="w-full btn-golden py-3 px-4 rounded-lg">Iniciar Conciliação</button></div>
+            </div>
+        </div>
+        <div id="conciliation-view" class="view">
+            <div class="bg-gray-900 p-6 rounded-xl border border-gray-700/50">
+                <div class="flex justify-between items-center mb-4"><h2 class="text-3xl font-bold legend-golden">Conciliação Financeira</h2><button id="back-to-detail-from-conciliation" class="btn-secondary py-2 px-4 rounded-lg">Voltar</button></div>
+                <p class="text-gray-400 mb-6">Insira os custos reais do evento para comparar com o orçamento.</p>
+                <form id="conciliation-form" class="space-y-4">
+                    <h3 id="conciliation-event-name" class="text-xl font-semibold text-white mb-2"></h3>
+                    <div><label for="real_logistica" class="block text-sm font-medium text-gray-300">Custo Real - Logística</label><input type="number" step="0.01" id="real_logistica" class="form-input mt-1 block w-full" required></div>
+                    <div><label for="real_equipe" class="block text-sm font-medium text-gray-300">Custo Real - Equipe</label><input type="number" step="0.01" id="real_equipe" class="form-input mt-1 block w-full" required></div>
+                    <div><label for="real_hospedagem" class="block text-sm font-medium text-gray-300">Custo Real - Hospedagem</label><input type="number" step="0.01" id="real_hospedagem" class="form-input mt-1 block w-full" required></div>
+                    <div><label for="real_extras" class="block text-sm font-medium text-gray-300">Custo Real - Extras</label><input type="number" step="0.01" id="real_extras" class="form-input mt-1 block w-full" required></div>
+                    <div class="pt-4"><button type="submit" class="w-full btn-golden py-3 px-4 rounded-lg">Comparar Custos</button></div>
+                </form>
+            </div>
+        </div>
+    </div>
+
+    <!-- Firebase SDKs -->
+    <script type="module">
+        // Importações do Firebase
+        import { initializeApp } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-app.js";
+        import { getFirestore, collection, addDoc, onSnapshot, doc, updateDoc, getDoc } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-firestore.js";
+        import { getAuth, signInAnonymously } from "https://www.gstatic.com/firebasejs/10.12.2/firebase-auth.js";
+
+        // ************************************************************************************
+        // COLE AQUI A CONFIGURAÇÃO DO SEU FIREBASE (veja o guia de configuração)
+        // ************************************************************************************
+        const firebaseConfig = {
+            apiKey: "SUA_API_KEY",
+            authDomain: "SEU_AUTH_DOMAIN",
+            projectId: "SEU_PROJECT_ID",
+            storageBucket: "SEU_STORAGE_BUCKET",
+            messagingSenderId: "SEU_MESSAGING_SENDER_ID",
+            appId: "SUA_APP_ID"
+        };
+        // ************************************************************************************
+
+        // Inicialização do Firebase
+        const app = initializeApp(firebaseConfig);
+        const db = getFirestore(app);
+        const auth = getAuth(app);
+        const budgetsCollection = collection(db, "orcamentos");
+
+        const loadingOverlay = document.getElementById('loading-overlay');
+
+        // Autenticação anônima para segurança das regras
+        signInAnonymously(auth)
+            .then(() => {
+                console.log("Usuário anônimo autenticado.");
+                loadingOverlay.style.display = 'none';
+                listenForUpdates();
+            })
+            .catch((error) => {
+                console.error("Erro na autenticação anônima:", error);
+                loadingOverlay.innerHTML = `<p class="text-xl text-danger">Erro ao conectar. Verifique a configuração do Firebase.</p>`;
+            });
+
+        const views = { main: document.getElementById('main-view'), detail: document.getElementById('detail-view'), conciliation: document.getElementById('conciliation-view'), };
+        const costForm = document.getElementById('cost-form');
+        const resultContainer = document.getElementById('result-container');
+        const resultContent = document.getElementById('result-content');
+        const historyTable = document.getElementById('history-table');
+        const historyBody = document.getElementById('history-body');
+        const historyPlaceholder = document.getElementById('history-placeholder');
+        const searchHistoryInput = document.getElementById('search-history');
+        const detailContent = document.getElementById('detail-content');
+        const conciliationBtn = document.getElementById('conciliation-btn');
+        const conciliationForm = document.getElementById('conciliation-form');
+        const conciliationEventName = document.getElementById('conciliation-event-name');
+        
+        let currentBudgetId = null;
+        let localBudgetsCache = [];
+
+        const BASES = { DF: { nome: 'Matriz DF', lat: -15.8361, lon: -48.0594 }, SP: { nome: 'Filial SP', lat: -23.5186, lon: -46.7731 } };
+        const PRECOS = { DIESEL_S10_LITRO: 7.00, DIARISTA_SP: 250.00, CUSTO_ESTIMADO_HOTEL_NOITE_PESSOA: 180.00, CUSTO_ESTIMADO_PASSAGEM_AEREA_PESSOA: 800.00, CUSTO_ESTIMADO_PASSAGEM_ONIBUS_PESSOA: 250.00, CUSTO_ESTIMADO_ALUGUEL_CARRO_DIA: 150.00, CUSTO_ESTIMADO_ALUGUEL_VAN_DIA: 400.00, CUSTO_ESTIMADO_ESTACIONAMENTO_CAMINHAO_DIA: 120.00 };
+        const CUSTOS_PESSOA = { interno: { alimentacao: { motorista: 70, tecnico: 70, auxiliar: 70, freelancer: 70 }, cache: { motorista: 70, tecnico: 120, auxiliar: 90, freelancer: 300 } }, viagem: { alimentacao: { motorista: 100, tecnico: 100, auxiliar: 100, freelancer: 100 }, cache: { motorista: 70, tecnico: 120, auxiliar: 90, freelancer: 300 } } };
+
+        function showView(viewName) { Object.values(views).forEach(v => v.classList.remove('active')); views[viewName].classList.add('active'); window.scrollTo(0, 0); }
+        document.getElementById('back-to-main-from-detail').addEventListener('click', () => showView('main'));
+        document.getElementById('back-to-detail-from-conciliation').addEventListener('click', () => viewDetails(currentBudgetId));
+        
+        conciliationBtn.addEventListener('click', async () => {
+            const budget = localBudgetsCache.find(b => b.id === currentBudgetId);
+            conciliationEventName.textContent = `Evento: ${budget.nome_evento}`;
+            conciliationForm.reset();
+            if (budget.conciliation) {
+                document.getElementById('real_logistica').value = budget.conciliation.real.logistica;
+                document.getElementById('real_equipe').value = budget.conciliation.real.equipe;
+                document.getElementById('real_hospedagem').value = budget.conciliation.real.hospedagem;
+                document.getElementById('real_extras').value = budget.conciliation.real.extras;
+            }
+            showView('conciliation');
+        });
+
+        function getDistance(lat1, lon1, lat2, lon2) { const R = 6371; const dLat = (lat2 - lat1) * Math.PI / 180; const dLon = (lon2 - lon1) * Math.PI / 180; const a = Math.sin(dLat / 2) * Math.sin(dLat / 2) + Math.cos(lat1 * Math.PI / 180) * Math.cos(lat2 * Math.PI / 180) * Math.sin(dLon / 2) * Math.sin(dLon / 2); const c = 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)); return R * c; }
+        function geocodeAddress(address) { let hash = 0; for (let i = 0; i < address.length; i++) { const char = address.charCodeAt(i); hash = ((hash << 5) - hash) + char; hash |= 0; } const lat = -15.0 + (Math.abs(hash) % 150) / 10.0; const lon = -47.0 - (Math.abs(hash) % 100) / 10.0; return { lat, lon }; }
+        function formatCurrency(value) { return value.toLocaleString('pt-BR', { style: 'currency', currency: 'BRL' }); }
+
+        function listenForUpdates() {
+            onSnapshot(budgetsCollection, (snapshot) => {
+                localBudgetsCache = [];
+                snapshot.forEach(doc => {
+                    localBudgetsCache.push({ id: doc.id, ...doc.data() });
+                });
+                localBudgetsCache.sort((a, b) => new Date(b.dataCalculo) - new Date(a.dataCalculo));
+                displayHistory(searchHistoryInput.value);
+            }, (error) => {
+                console.error("Erro ao ouvir o banco de dados:", error);
+                historyPlaceholder.textContent = "Erro ao carregar dados.";
+            });
+        }
+
+        function displayHistory(filter = '') {
+            const filteredHistory = localBudgetsCache.filter(item => 
+                item.nome_evento.toLowerCase().includes(filter.toLowerCase()) ||
+                item.vendedor.toLowerCase().includes(filter.toLowerCase())
+            );
+            if (filteredHistory.length > 0) {
+                historyPlaceholder.classList.add('hidden');
+                historyTable.classList.remove('hidden');
+                historyBody.innerHTML = '';
+                filteredHistory.forEach(item => {
+                    let statusIcon = '<span class="text-gray-600">●</span>';
+                    if (item.conciliation) { statusIcon = item.conciliation.resultado >= 0 ? `<span class="text-success" title="Conciliado com Lucro">●</span>` : `<span class="text-danger" title="Conciliado com Prejuízo">●</span>`; }
+                    const row = document.createElement('tr');
+                    row.className = "hover:bg-gray-800 cursor-pointer";
+                    row.dataset.id = item.id;
+                    row.innerHTML = `<td class="px-2 py-3 text-center text-xl">${statusIcon}</td> <td class="px-4 py-3 text-sm text-gray-300">${item.nome_evento}</td> <td class="px-4 py-3 text-sm text-gray-400">${item.vendedor}</td> <td class="px-4 py-3 text-sm font-semibold text-white">${formatCurrency(item.custos.total)}</td>`;
+                    row.addEventListener('click', () => viewDetails(item.id));
+                    historyBody.appendChild(row);
+                });
+            } else {
+                historyPlaceholder.textContent = filter ? 'Nenhum resultado encontrado.' : 'Nenhum orçamento calculado ainda.';
+                historyPlaceholder.classList.remove('hidden');
+                historyTable.classList.add('hidden');
+            }
+        }
+
+        async function viewDetails(id) {
+            currentBudgetId = id;
+            const budget = localBudgetsCache.find(b => b.id === currentBudgetId);
+            if (!budget) return;
+            let content = `<div class="space-y-2 mb-6"><p><strong>Evento:</strong> ${budget.nome_evento}</p><p><strong>Vendedor:</strong> ${budget.vendedor}</p><p><strong>Local:</strong> ${budget.local_evento}</p><p><strong>Período:</strong> ${new Date(budget.data_inicio).toLocaleDateString('pt-BR')} a ${new Date(budget.data_fim).toLocaleDateString('pt-BR')}</p></div><div class="grid grid-cols-1 md:grid-cols-2 gap-6"><div><h4 class="text-xl font-semibold legend-golden mb-2">Custos Orçados</h4><div class="space-y-2 text-lg"><p class="flex justify-between"><span>Logística:</span> <span>${formatCurrency(budget.custos.logistica)}</span></p><p class="flex justify-between"><span>Equipe:</span> <span>${formatCurrency(budget.custos.equipe)}</span></p><p class="flex justify-between"><span>Hospedagem:</span> <span>${formatCurrency(budget.custos.hospedagem)}</span></p><p class="flex justify-between"><span>Extras:</span> <span>${formatCurrency(budget.custos.extras)}</span></p><hr class="border-gray-700"><p class="flex justify-between font-bold"><span>TOTAL:</span> <span>${formatCurrency(budget.custos.total)}</span></p></div></div><div id="real-costs-details">${budget.conciliation ? `<h4 class="text-xl font-semibold legend-golden mb-2">Custos Reais</h4><div class="space-y-2 text-lg"><p class="flex justify-between"><span>Logística:</span> <span>${formatCurrency(budget.conciliation.real.logistica)}</span></p><p class="flex justify-between"><span>Equipe:</span> <span>${formatCurrency(budget.conciliation.real.equipe)}</span></p><p class="flex justify-between"><span>Hospedagem:</span> <span>${formatCurrency(budget.conciliation.real.hospedagem)}</span></p><p class="flex justify-between"><span>Extras:</span> <span>${formatCurrency(budget.conciliation.real.extras)}</span></p><hr class="border-gray-700"><p class="flex justify-between font-bold"><span>TOTAL:</span> <span>${formatCurrency(budget.conciliation.real.total)}</span></p></div>` : '<p class="text-gray-500 mt-8 text-center">Aguardando conciliação...</p>'}</div></div>`;
+            if(budget.conciliation) { const resultado = budget.conciliation.resultado; const resultadoClass = resultado >= 0 ? 'text-success' : 'text-danger'; content += `<div class="mt-6 pt-4 border-t-2 border-golden"><p class="flex justify-between text-2xl font-bold text-white"><span>RESULTADO DA CONCILIAÇÃO:</span><span class="${resultadoClass}">${formatCurrency(resultado)}</span></p></div>`; conciliationBtn.textContent = "Ver/Alterar Conciliação"; } else { conciliationBtn.textContent = "Iniciar Conciliação"; }
+            detailContent.innerHTML = content;
+            showView('detail');
+        }
+
+        costForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const inputs = { nome_evento: document.getElementById('nome_evento').value, vendedor: document.getElementById('vendedor').value, local_evento: document.getElementById('local_evento').value, data_inicio: document.getElementById('data_inicio').value, data_fim: document.getElementById('data_fim').value, metragem: parseInt(document.getElementById('metragem').value), dificuldade: document.getElementById('dificuldade').value, transporte_equipe: document.getElementById('transporte_equipe').value, freelancers: parseInt(document.getElementById('freelancers').value) };
+            if (new Date(inputs.data_fim) < new Date(inputs.data_inicio)) { alert("A data final não pode ser anterior à data de início."); return; }
+            const duracaoMs = new Date(inputs.data_fim) - new Date(inputs.data_inicio); const duracaoDias = Math.ceil(duracaoMs / (1000 * 60 * 60 * 24)); const diasViagem = duracaoDias + 2; const eventCoords = geocodeAddress(inputs.local_evento); const distDF = getDistance(BASES.DF.lat, BASES.DF.lon, eventCoords.lat, eventCoords.lon); const distSP = getDistance(BASES.SP.lat, BASES.SP.lon, eventCoords.lat, eventCoords.lon); const origem = distDF < distSP ? BASES.DF : BASES.SP; const distanciaViagem = Math.min(distDF, distSP); const isViagem = distanciaViagem > (origem.nome === 'Matriz DF' ? 80 : 100); const tipoCusto = isViagem ? 'viagem' : 'interno';
+            let custos = { logistica: 0, equipe: 0, hospedagem: 0, extras: 0, total: 0 };
+            let veiculos = []; if (inputs.metragem <= 170) veiculos.push({ tipo: 'Truck', consumo: 3 }); else if (inputs.metragem <= 350) veiculos.push({ tipo: 'Carreta', consumo: 2 }); else { veiculos.push({ tipo: 'Carreta', consumo: 2 }); veiculos.push({ tipo: 'Truck', consumo: 3 }); }
+            let custoCombustivelTotal = 0; veiculos.forEach(v => { const litros = (distanciaViagem * 2) / v.consumo; custoCombustivelTotal += litros * PRECOS.DIESEL_S10_LITRO; }); custos.logistica += custoCombustivelTotal * 1.30;
+            let equipe = { motorista: 0, tecnico: 1, auxiliar: 0 }; if (inputs.metragem <= 50) equipe.auxiliar = 1; else if (inputs.metragem <= 150) equipe.auxiliar = 2; else if (inputs.metragem <= 300) equipe.auxiliar = 4; else { equipe.tecnico = 2; equipe.auxiliar = 6; } if (inputs.dificuldade === 'media') equipe.auxiliar += 1; if (inputs.dificuldade === 'alta') { equipe.tecnico += 1; equipe.auxiliar += 1; } equipe.motorista = veiculos.length; const totalPessoasEquipe = equipe.motorista + equipe.tecnico + equipe.auxiliar;
+            let custoTransporteEquipe = 0; if (isViagem) { switch(inputs.transporte_equipe) { case 'van': const numVans = Math.ceil(totalPessoasEquipe / 6); custoTransporteEquipe = numVans * PRECOS.CUSTO_ESTIMADO_ALUGUEL_VAN_DIA * diasViagem; break; case 'onibus': custoTransporteEquipe = totalPessoasEquipe * PRECOS.CUSTO_ESTIMADO_PASSAGEM_ONIBUS_PESSOA * 2; break; case 'aviao': custoTransporteEquipe = totalPessoasEquipe * PRECOS.CUSTO_ESTIMADO_PASSAGEM_AEREA_PESSOA; break; case 'carro_alugado': const numCarros = Math.ceil(totalPessoasEquipe / 5); custoTransporteEquipe = numCarros * PRECOS.CUSTO_ESTIMADO_ALUGUEL_CARRO_DIA * diasViagem; break; } } custos.logistica += custoTransporteEquipe * 1.30;
+            let custoTotalEquipe = 0; const diasCusto = isViagem ? diasViagem : duracaoDias; for (const cargo in equipe) { const qtd = equipe[cargo]; if (qtd > 0) { custoTotalEquipe += (qtd * CUSTOS_PESSOA[tipoCusto].alimentacao[cargo] * diasCusto) + (qtd * CUSTOS_PESSOA[tipoCusto].cache[cargo] * diasCusto); } } if (inputs.freelancers > 0) { custoTotalEquipe += (inputs.freelancers * CUSTOS_PESSOA[tipoCusto].alimentacao.freelancer * diasCusto) + (inputs.freelancers * CUSTOS_PESSOA[tipoCusto].cache.freelancer * diasCusto); } custos.equipe += custoTotalEquipe;
+            if (isViagem) { const totalPessoasViagem = totalPessoasEquipe; if (origem.nome === 'Filial SP' && distanciaViagem <= 100 && totalPessoasViagem <= 12) { custos.hospedagem += PRECOS.DIARISTA_SP * duracaoDias; } else { custos.hospedagem += totalPessoasViagem * PRECOS.CUSTO_ESTIMADO_HOTEL_NOITE_PESSOA * (diasViagem - 1); } custos.extras += veiculos.length * PRECOS.CUSTO_ESTIMADO_ESTACIONAMENTO_CAMINHAO_DIA * duracaoDias; }
+            custos.total = custos.logistica + custos.equipe + custos.hospedagem + custos.extras;
+            const orcamentoSalvo = { ...inputs, dataCalculo: new Date().toISOString(), custos };
+            try { await addDoc(budgetsCollection, orcamentoSalvo); resultContainer.classList.remove('hidden'); resultContent.innerHTML = `<p class="text-success text-center">Orçamento salvo com sucesso!</p>`; costForm.reset(); } catch (error) { console.error("Erro ao salvar orçamento: ", error); alert("Não foi possível salvar o orçamento."); }
+        });
+        
+        searchHistoryInput.addEventListener('input', (e) => displayHistory(e.target.value));
+
+        conciliationForm.addEventListener('submit', async (e) => {
+            e.preventDefault();
+            const realCosts = { logistica: parseFloat(document.getElementById('real_logistica').value) || 0, equipe: parseFloat(document.getElementById('real_equipe').value) || 0, hospedagem: parseFloat(document.getElementById('real_hospedagem').value) || 0, extras: parseFloat(document.getElementById('real_extras').value) || 0 };
+            realCosts.total = realCosts.logistica + realCosts.equipe + realCosts.hospedagem + realCosts.extras;
+            const budget = localBudgetsCache.find(b => b.id === currentBudgetId);
+            if(budget) {
+                const originalTotal = budget.custos.total;
+                const conciliationData = { real: realCosts, resultado: originalTotal - realCosts.total };
+                const budgetDocRef = doc(db, "orcamentos", currentBudgetId);
+                try { await updateDoc(budgetDocRef, { conciliation: conciliationData }); viewDetails(currentBudgetId); } catch (error) { console.error("Erro ao atualizar conciliação: ", error); alert("Falha ao salvar conciliação."); }
+            }
+        });
+    </script>
+</body>
+</html>
